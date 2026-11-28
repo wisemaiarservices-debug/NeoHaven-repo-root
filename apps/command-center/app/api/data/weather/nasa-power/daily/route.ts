@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 const CORE_API_URL = (
   process.env.NOVA_CORE_API_URL ||
   process.env.NEXT_PUBLIC_NOVA_CORE_API_URL ||
-  "https://neohaven.workers.dev"
+  "https://nova-core-api.neohaven.workers.dev"
 ).replace(/\/$/, "");
 
 function validDate(value: string) {
