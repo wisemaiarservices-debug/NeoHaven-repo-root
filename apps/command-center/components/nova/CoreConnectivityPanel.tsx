@@ -46,7 +46,11 @@ export function CoreConnectivityPanel() {
     }
   }, []);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    void refresh();
+    const interval = setInterval(() => void refresh(), 60_000);
+    return () => clearInterval(interval);
+  }, [refresh]);
 
   const coreOnline = data?.core.status === "online";
 
