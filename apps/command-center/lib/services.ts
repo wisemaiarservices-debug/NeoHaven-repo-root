@@ -116,7 +116,7 @@ export async function getServiceSnapshots(): Promise<ServiceSnapshot[]> {
   }));
 
   const coreFallback = fallbackServices.find((service) => service.id === 'nova-core')!;
-  const coreUrl = envUrl('NEXT_PUBLIC_NOVA_CORE_API_URL', 'http://localhost:8100');
+  const coreUrl = envUrl('NOVA_CORE_API_URL', 'https://neohaven.workers.dev');
   let core = coreFallback;
   try {
     const health = await getJson(`${coreUrl}/health`);
