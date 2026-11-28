@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Activity, ExternalLink, RefreshCw, ShieldAlert, ShieldCheck, CircleHelp } from "lucide-react";
+import { Activity, Database, ExternalLink, RefreshCw, ShieldAlert, ShieldCheck, CircleHelp } from "lucide-react";
 import { Panel } from "@/components/nova/Panel";
 
 type WebsiteCheck = { status: "reachable" | "access_restricted" | "unavailable"; httpStatus: number; error?: string };
