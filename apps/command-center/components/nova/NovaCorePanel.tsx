@@ -1,80 +1,159 @@
-import { novaForecast, scenario, impact } from "@/data/mockData";
+"use client";
+
+import { useEffect, useState } from "react";
 import { Panel } from "./Panel";
-import { Brain, Sparkles } from "lucide-react";
+import { Brain, RefreshCw, Sparkles } from "lucide-react";
+
+type CoreSnapshot = {
+  health: { status?: string; service?: string; time?: string } | null;
+  catalogue: { status?: string; returned?: number; summary?: unknown } | null;
+  storage: { status?: string; engine?: string; missing_tables?: string[] } | null;
+  errors: string[];
+  checkedAt: string | null;
+};
+
+const emptySnapshot: CoreSnapshot = {
+  health: null,
+  catalogue: null,
+  storage: null,
+  errors: [],
+  checkedAt: null,
+};
+
+async function readEndpoint<T>(name: string): Promise<T> {
+  const response = await fetch(`/api/nova-core/${name}`, {
+    cache: "no-store",
+    headers: { accept: "application/json" },
+  });
+  const payload = await response.json();
+  if (!response.ok) {
+    throw new Error(
+      typeof payload?.error === "string" ? payload.error : `HTTP ${response.status}`,
+    );
+  }
+  return payload as T;
+}
 
 export function NovaCorePanel() {
+  const [snapshot, setSnapshot] = useState<CoreSnapshot>(emptySnapshot);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+
+    const refresh = async () => {
+      const [health, catalogue, storage] = await Promise.allSettled([
+        readEndpoint<NonNullable<CoreSnapshot["health"]>>("health"),
+        readEndpoint<NonNullable<CoreSnapshot["catalogue"]>>("catalogue"),
+        readEndpoint<NonNullable<CoreSnapshot["storage"]>>("storage"),
+      ]);
+
+      if (!active) return;
+
+      const errors: string[] = [];
+      if (health.status === "rejected") errors.push("Health endpoint unavailable");
+      if (catalogue.status === "rejected") errors.push("Dataset catalogue unavailable");
+      if (storage.status === "rejected") errors.push("Storage status unavailable");
+
+      setSnapshot({
+        health: health.status === "fulfilled" ? health.value : null,
+        catalogue: catalogue.status === "fulfilled" ? catalogue.value : null,
+        storage: storage.status === "fulfilled" ? storage.value : null,
+        errors,
+        checkedAt: new Date().toISOString(),
+      });
+      setLoading(false);
+    };
+
+    void refresh();
+    const interval = setInterval(() => void refresh(), 60_000);
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, []);
+
+  const connected = snapshot.health?.status === "ok";
+  const storageStatus = snapshot.storage?.status || "unavailable";
+  const catalogueCount = snapshot.catalogue?.returned;
+
   return (
     <Panel
-      module="NOVA Core AI v0"
-      title="Decision intelligence layer"
-      subtitle="Observe → Analyze → Forecast → Recommend → Simulate → Optimize → Measure"
+      module="NOVA Core"
+      title="Live shared intelligence services"
+      subtitle="Live read-only connection to the deployed NOVA Core API · refreshes every 60 seconds"
       right={
-        <span className="chip border-aurora-blue/40 text-aurora-blue bg-aurora-blue/10">
-          <Sparkles className="w-3 h-3" /> 4 active inferences
+        <span className={`chip ${connected ? "border-neo-green/40 text-neo-green bg-neo-green/10" : "border-solar-gold/40 text-solar-gold bg-solar-gold/10"}`}>
+          <Sparkles className="w-3 h-3" /> {connected ? "API reachable" : loading ? "Connecting" : "Connection issue"}
         </span>
       }
     >
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        <Block heading="What is happening?" tone="info">
-          Heatwave event detected (+6°C above seasonal). Soil moisture deficit emerging in
-          lettuce zones Z-03 / Z-08. Solar yield trending 12% above forecast.
-        </Block>
-        <Block heading="Why does it matter?" tone="warn">
-          Without intervention, lettuce stress probability rises to 0.62 within 24h.
-          Peak-hour grid import would offset today's carbon avoidance gains.
-        </Block>
-        <Block heading="What will happen next?" tone="info">
-          <ul className="space-y-1 text-[12.5px]">
-            <li>· Weather: {novaForecast.weather}</li>
-            <li>· Irrigation demand: {novaForecast.irrigationDemand}</li>
-            <li>· Solar yield: {novaForecast.solarYield}</li>
-            <li>· Yield risk: {novaForecast.yieldRisk}</li>
-          </ul>
-        </Block>
-        <Block heading="What should the operator do?" tone="good">
-          Approve <span className="font-mono">REC-204</span> (pre-irrigate Z-03/Z-08) and
-          <span className="font-mono"> REC-205</span> (shift pump to solar window).
-          Hold <span className="font-mono">REC-206</span> until 15:00.
-        </Block>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <Metric
+          label="Core API"
+          value={connected ? "Online" : loading ? "Checking…" : "Unavailable"}
+          detail={snapshot.health?.service || "nova-core-api"}
+          healthy={connected}
+        />
+        <Metric
+          label="Dataset catalogue"
+          value={typeof catalogueCount === "number" ? String(catalogueCount) : "Unavailable"}
+          detail={snapshot.catalogue?.status || "No live catalogue response"}
+          healthy={typeof catalogueCount === "number"}
+        />
+        <Metric
+          label="Storage"
+          value={storageStatus}
+          detail={snapshot.storage?.engine || "Cloudflare D1"}
+          healthy={storageStatus === "ready"}
+        />
       </div>
 
-      <div className="mt-4 p-3.5 rounded-md border border-border/60 bg-gradient-to-br from-aurora-blue/5 via-transparent to-neo-green/5">
-        <div className="text-[10px] uppercase tracking-[0.18em] text-aurora-blue font-mono flex items-center gap-1">
-          <Brain className="w-3 h-3" /> Scenario simulation · {scenario.name}
+      <div className="mt-3 rounded-md border border-border/60 bg-panel-elevated/40 p-3">
+        <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-muted-foreground font-mono">
+          <Brain className="w-3 h-3" /> Live integration diagnostics
         </div>
-        <div className="grid grid-cols-4 gap-3 mt-2">
-          <Sim label="Water" baseline={`${scenario.baseline.waterM3} m³`} optimized={`${scenario.optimized.waterM3} m³`} delta={`-${impact.waterSavingsM3} m³`} good />
-          <Sim label="Carbon" baseline="0" optimized={`-${impact.carbonReductionKg} kg`} delta={`-${impact.carbonReductionKg} kg CO₂e`} good />
-          <Sim label="Resilience" baseline={`${scenario.baseline.resilience}`} optimized={`${scenario.optimized.resilience}`} delta={`+${impact.resilienceGainPct}%`} good />
-          <Sim label="Yield risk" baseline="100" optimized={`${scenario.optimized.yieldIndex}`} delta={`-${impact.yieldRiskReductionPct}%`} good />
-        </div>
-        <div className="mt-3 text-[12px] text-muted-foreground">
-          NOVA assistant: <span className="text-foreground">"Recommended plan protects the lettuce harvest while
-          exporting 38 kWh of clean energy. All actions require operator approval — no autonomous control."</span>
+        <p className="mt-2 text-[12px] leading-relaxed text-foreground/85">
+          {connected
+            ? "The Command Center is receiving live responses from NOVA Core. Catalogue and storage values below are returned by the Core API, not demo fixtures."
+            : "The Command Center is configured to call NOVA Core, but a successful live response has not yet been confirmed."}
+        </p>
+        {snapshot.errors.length > 0 && (
+          <ul className="mt-2 space-y-1 text-[11px] text-solar-gold">
+            {snapshot.errors.map((error) => <li key={error}>· {error}</li>)}
+          </ul>
+        )}
+        {snapshot.storage?.missing_tables?.length ? (
+          <p className="mt-2 text-[11px] text-solar-gold">
+            Missing storage tables: {snapshot.storage.missing_tables.join(", ")}
+          </p>
+        ) : null}
+        <div className="mt-3 flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+          <span>{snapshot.checkedAt ? `Last checked ${new Date(snapshot.checkedAt).toLocaleTimeString()}` : "Waiting for first response"}</span>
+          <span className="inline-flex items-center gap-1"><RefreshCw className="w-3 h-3" /> 60s polling</span>
         </div>
       </div>
     </Panel>
   );
 }
 
-function Block({ heading, tone, children }: { heading: string; tone: "info" | "good" | "warn"; children: React.ReactNode }) {
-  const border = tone === "good" ? "border-neo-green/30" : tone === "warn" ? "border-solar-gold/30" : "border-aurora-blue/30";
-  const txt =    tone === "good" ? "text-neo-green"      : tone === "warn" ? "text-solar-gold"      : "text-aurora-blue";
+function Metric({
+  label,
+  value,
+  detail,
+  healthy,
+}: {
+  label: string;
+  value: string;
+  detail: string;
+  healthy: boolean;
+}) {
   return (
-    <div className={`rounded-md border ${border} bg-panel-elevated/40 p-3`}>
-      <div className={`text-[10px] uppercase tracking-[0.16em] font-mono ${txt}`}>{heading}</div>
-      <div className="mt-1 text-[12.5px] leading-relaxed text-foreground/90">{children}</div>
-    </div>
-  );
-}
-
-function Sim({ label, baseline, optimized, delta, good }: { label: string; baseline: string; optimized: string; delta: string; good?: boolean }) {
-  return (
-    <div className="rounded-md border border-border/60 bg-panel-elevated/60 px-3 py-2">
+    <div className="rounded-md border border-border/60 bg-panel-elevated/60 px-3 py-3">
       <div className="stat-label">{label}</div>
-      <div className="mt-1 text-[10px] text-muted-foreground">Baseline <span className="font-mono text-foreground/70">{baseline}</span></div>
-      <div className="text-[10px] text-muted-foreground">Optimized <span className="font-mono text-foreground/90">{optimized}</span></div>
-      <div className={`mt-1 text-[12px] font-semibold font-mono ${good ? "text-neo-green" : "text-alert-red"}`}>{delta}</div>
+      <div className={`mt-2 text-lg font-semibold ${healthy ? "text-neo-green" : "text-foreground"}`}>{value}</div>
+      <div className="mt-1 text-[10px] text-muted-foreground break-words">{detail}</div>
     </div>
   );
 }
