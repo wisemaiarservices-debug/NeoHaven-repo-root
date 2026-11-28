@@ -67,10 +67,11 @@ async function checkWebsite(url: string) {
 }
 
 export async function GET() {
-  const [health, storage, catalogue, ...websiteChecks] = await Promise.all([
+  const [health, storage, catalogue, openapi, ...websiteChecks] = await Promise.all([
     readEndpoint("/health"),
     readEndpoint("/api/v1/storage/status"),
     readEndpoint("/api/v1/data/catalogue"),
+    readEndpoint("/openapi.json"),
     ...Object.values(platformTargets).map((target) => checkWebsite(target.url)),
   ]);
 
@@ -102,6 +103,8 @@ export async function GET() {
         service: health.body?.service ?? "NOVA Core API",
         endpoint: CORE_API_URL,
         httpStatus: health.statusCode || null,
+        apiVersion: openapi.body?.info?.version ?? null,
+        publishedRoutes: openapi.ok && openapi.body?.paths ? Object.keys(openapi.body.paths) : [],
       },
       catalogue: {
         status: catalogue.ok ? catalogue.body?.status ?? "unknown" : catalogue.statusCode === 0 ? "unreachable" : "unavailable",
