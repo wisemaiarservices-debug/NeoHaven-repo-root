@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 const CORE_API_URL = (
   process.env.NOVA_CORE_API_URL ||
   process.env.NEXT_PUBLIC_NOVA_CORE_API_URL ||
-  "https://nova-core-api.neohaven.workers.dev"
+  "https://neohaven.workers.dev"
 ).replace(/\/$/, "");
 
 const platformTargets = {
@@ -67,9 +67,10 @@ async function checkWebsite(url: string) {
 }
 
 export async function GET() {
-  const [health, storage, ...websiteChecks] = await Promise.all([
+  const [health, storage, catalogue, ...websiteChecks] = await Promise.all([
     readEndpoint("/health"),
     readEndpoint("/api/v1/storage/status"),
+    readEndpoint("/api/v1/data/catalogue"),
     ...Object.values(platformTargets).map((target) => checkWebsite(target.url)),
   ]);
 
@@ -101,6 +102,11 @@ export async function GET() {
         service: health.body?.service ?? "NOVA Core API",
         endpoint: CORE_API_URL,
         httpStatus: health.statusCode || null,
+      },
+      catalogue: {
+        status: catalogue.ok ? catalogue.body?.status ?? "unknown" : catalogue.statusCode === 0 ? "unreachable" : "unavailable",
+        returned: typeof catalogue.body?.returned === "number" ? catalogue.body.returned : null,
+        httpStatus: catalogue.statusCode || null,
       },
       persistence: {
         status: storageState,
