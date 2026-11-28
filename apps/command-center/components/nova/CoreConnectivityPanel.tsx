@@ -9,6 +9,7 @@ type StatusPayload = {
   checkedAt: string;
   core: { status: "online" | "unavailable"; service: string; endpoint: string; httpStatus: number | null };
   persistence: { status: string; detail: string; httpStatus: number | null };
+  catalogue: { status: string; returned: number | null; httpStatus: number | null };
   platforms: Record<string, {
     kind: "workspace" | "module";
     url: string;
@@ -61,7 +62,7 @@ export function CoreConnectivityPanel() {
         </button>
       }
     >
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <div className="rounded-md border border-border/60 bg-panel-elevated/50 p-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-semibold"><Activity className="h-4 w-4 text-aurora-blue" /> NOVA Core API</div>
@@ -69,6 +70,11 @@ export function CoreConnectivityPanel() {
           </div>
           <p className="mt-2 break-all text-[11px] text-muted-foreground">{data?.core.endpoint ?? "https://nova-core-api.neohaven.workers.dev"}</p>
           <p className="mt-1 text-xs text-muted-foreground">{data?.core.httpStatus ? `Health endpoint · HTTP ${data.core.httpStatus}` : "Health endpoint has not yet been checked."}</p>
+        </div>
+        <div className="rounded-md border border-border/60 bg-panel-elevated/50 p-3">
+          <div className="flex items-center gap-2 text-sm font-semibold"><Database className="h-4 w-4 text-aurora-blue" /> Dataset catalogue</div>
+          <div className="mt-2 text-sm font-medium">{loading ? "Checking" : data?.catalogue.returned === null ? data?.catalogue.status ?? "Not verified" : `${data?.catalogue.returned} datasets`}</div>
+          <p className="mt-1 text-xs text-muted-foreground">{data?.catalogue.status ?? "Catalogue status is not yet available."}</p>
         </div>
         <div className="rounded-md border border-border/60 bg-panel-elevated/50 p-3">
           <div className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="h-4 w-4 text-aurora-blue" /> Persistent storage</div>
